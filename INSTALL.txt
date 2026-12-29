@@ -1,0 +1,51 @@
+MAZE EXHAUSTS 1.0.0 - INSTALLATION
+===================================
+By maze179
+
+Maze Exhausts is an add-on for Maze Speedworks, and it also works on its
+own. It doesn't need Maze Engines or Maze Wheels.
+
+WHAT YOU NEED
+- Game build 1.0.2.1
+- ViceHook 0.32.0 or newer:
+  https://github.com/0x000NULL/vicehook/releases
+- VISE 1.0.1 or newer, which loads the models and textures
+- About 360 MB of free space
+
+GOES WELL WITH
+- Maze Speedworks. From 1.4.0 its start banner also says "+ Exhausts":
+  https://github.com/rfg533/MazeSpeedworks/releases
+
+INSTALL
+1. Close the game.
+2. Open the folder that contains ViceHook.dll. This is your launcher's
+   mods folder, not the game folder. For VODKA it is usually:
+   %LOCALAPPDATA%\VODKA\mods
+3. Copy everything from the mods folder of this archive into that folder:
+   MazeExhausts.asi, the stream folder and the textures folder. If Windows
+   asks, let it merge the folders.
+4. Start the game, drive into a workshop and open Exhaust, then Style.
+   The new exhausts are next to the game's own.
+
+IF IT DOESN'T WORK
+- The new exhausts aren't on the page: check the game build and look in
+  MazeExhausts.log. If a file is missing, the log names it.
+- The car has no exhaust after you pick one: check that VISE is installed
+  and that the stream and textures folders are next to MazeExhausts.asi.
+- A few cars have no exhaust page in the workshop, so there is nothing to
+  buy for them.
+- For a report, send MazeExhausts.log and MazeExhausts.previous.log, which
+  are next to the mod.
+
+UPDATE
+The mod can update itself. When there is a new version, it asks you after
+the game loads. Hold A or Enter to download it, then restart the game.
+Only the files that changed are downloaded. To turn this off, set
+CheckAtStart=0 under [Updates] in MazeExhausts.ini next to the mod.
+
+UNINSTALL
+First fit exhausts of the game to the cars that have ours, and save. Then
+close the game and delete:
+- MazeExhausts.asi, and the .ini, .log and .old files with that name
+- the files that start with maze_exh in stream\addon
+- the folder textures\maze_exhausts

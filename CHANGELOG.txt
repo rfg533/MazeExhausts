@@ -1,0 +1,6 @@
+MAZE EXHAUSTS - CHANGES
+=======================
+
+1.0.0
+- First version: 22 new exhausts for the workshop, each with its own
+  picture, name and price.
