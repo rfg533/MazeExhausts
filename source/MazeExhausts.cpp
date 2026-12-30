@@ -33,8 +33,10 @@
 #include <vector>
 #include "main.h"
 #include "natives.h"
+#include "Notes.h"
+#include "Props.h"
 
-#define MOD_VERSION "1.0.0"
+#define MOD_VERSION "1.0.1"
 
 namespace {
 
@@ -1115,11 +1117,7 @@ bool Pipes(Vehicle car, const Look& l, Target& t) {
 }
 void DropProps(Shown& s) {
     for (Object& prop : s.props) {
-        if (Exists(prop)) {
-            ENTITY::DETACH_ENTITY(prop, FALSE, FALSE);
-            Object handle = prop;
-            OBJECT::DELETE_OBJECT((Any)(uintptr_t)&handle);
-        }
+        maze::TakeAway(prop);
         prop = {};
     }
 }
@@ -1217,7 +1215,8 @@ bool PutOn(int i) {
         Vector3 pos = ENTITY::GET_ENTITY_COORDS(car, TRUE);
         pos.z += 3;
         Object prop;
-        bool good = spawnObject(shapes[o / fit.count], pos, &prop);
+        pos.z += o * 1.5f; // apart, so none is taken for another
+        bool good = maze::MakeProp(shapes[o / fit.count], pos, [](const Object& e) { for (const Shown& other : g_shown) for (const Object& used : other.props) if (used == e) return true; return false; }, &prop);
         if (good) made[o] = s.props[o] = prop;
         if (!good || !Exists(car)) {
             s.fails++;
@@ -1278,6 +1277,7 @@ void Mount(uint64_t clock) {
     if (!ped.valid()) return;
     g_ped = ped;
     for (int i = 0; i < MAX_CARS; i++) Keep(i);
+    if (maze::SeeOff(clock) && maze::g_stuck <= 10) LogLine("a", "A model didn't go at the first try (%d so far), it is hidden and asked again.", maze::g_stuck);
     if (clock >= soon) { // the car the player is in, often: it follows what is looked at in a workshop
         soon = clock + 200;
         Vehicle mine = PED::GET_VEHICLE_PED_IS_USING(ped, FALSE);
@@ -1410,6 +1410,10 @@ bool Hook(const char* name, uintptr_t rva, const uint8_t (&expected)[7], T detou
         if (next != target) id = hookInstall(g_module, next, (void*)detour, (void**)original, nullptr, 0);
         if (id > 0) LogLine("a", "The %s function is shared with another mod.", name);
     }
+    if (id <= 0 && maze::Share(target, (void*)detour, (void**)original)) {
+        LogLine("a", "The %s function is shared with another mod, by a jump of our own.", name);
+        return true;
+    }
     if (id <= 0) {
         if (!g_quietTry) LogLine("a", "Couldn't hook the %s function.", name);
         return false;
@@ -1421,11 +1425,13 @@ bool Hook(const char* name, uintptr_t rva, const uint8_t (&expected)[7], T detou
 
 
 void RemoveHooks() {
+    maze::Unshare();
     for (int id : g_hookIds) hookRemove(id);
     g_hookIds.clear();
 }
 
 void RestoreAll() {
+    maze::LetGo();
     g_updateStop = true;
     g_stopTrying = true;
     if (g_mounting) ForgetAll();
@@ -1445,8 +1451,14 @@ void LoadSettings() {
 
 // An exhaust that can't be shown would leave the car without any.
 bool ModelsThere() {
-    std::string folder = PathNextToPlugin(".asi");
-    folder.erase(folder.find_last_of("\\/") + 1);
+    const std::wstring files_ = FilesFolder();
+    if (BringOwnFiles()) return false;
+    auto there = [&](const std::string& file) { return maze::Exists(files_ + std::wstring(file.begin(), file.end())); };
+    auto missing = [&](const std::string& file) {
+        LogLine("a", "A file is missing: %ls%s. The mod is off.", files_.c_str(), file.c_str());
+        maze::Tell("Maze Exhausts is off: files are missing", {"Copy the stream and textures folders of the download into this folder:", maze::Utf8(files_), "Then restart the game."});
+        return false;
+    };
     std::vector<std::string> files{"stream\\addon\\maze_exhausts.ztyp", "stream\\addon\\maze_exhausts_2.ztyp", "textures\\maze_exhausts\\maze_exh_white.dgtex"};
     for (const Exhaust& own : EXHAUSTS) {
         files.push_back(std::string("stream\\addon\\maze_exh_") + own.key + "_b.zdr");
@@ -1455,9 +1467,7 @@ bool ModelsThere() {
         for (const char* end : {"_d", "_n", "_s0", "_s1", "_s2", "_s3", "_s4"}) files.push_back(std::string("textures\\maze_exhausts\\maze_exh_") + own.key + end + ".dgtex");
     }
     for (const std::string& file : files) {
-        if (GetFileAttributesA((folder + file).c_str()) != INVALID_FILE_ATTRIBUTES) continue;
-        LogLine("a", "A file is missing: %s. The mod is off.", (folder + file).c_str());
-        return false;
+        if (!there(file)) return missing(file);
     }
     if (GetModuleHandleA("vise_core.dll")) return true;
     LogLine("a", "VISE isn't loaded yet. It brings the models into the game, without it the exhausts are invisible.");
@@ -1470,6 +1480,10 @@ bool Start() {
     if (!g_game || !build) return false;
     if (build != GAME_BUILD) {
         LogLine("a", "This game build isn't supported: %u, the mod is made for %u. The mod is off.", build, GAME_BUILD);
+        return true;
+    }
+    if (!maze::OnlyOne("MazeExhausts")) {
+        LogLine("a", "Another copy of Maze Exhausts runs already, so this one is off. Keep only one, in mods or in plugins.");
         return true;
     }
     if (!ModelsThere()) return true;
@@ -1532,13 +1546,15 @@ void FirstTry() {
 
 
 void ScriptMain() {
+    maze::TellNews(IniPath().c_str(), MOD_VERSION, "What's new in Maze Exhausts " MOD_VERSION, {"Runs next to Speedworks and Wheels with VISE alone too.", "Old exhaust models no longer stay on the car.", "Finds its files by itself, also from the plugins folder.", "Tells you when files are missing."});
     StartUpdateCheck(); // a game build the mod doesn't know is when an update matters most
     for (int i = 0; !TryStart() && i < (g_game && getGameVersion() ? 1 : 20); i++) scriptWait(500);
     if (!g_ready) {
         LogLine("a", "The mod is off.");
         while (true) Pause(60000);
     }
-    for (const Exhaust& own : EXHAUSTS) textLabelSet(own.item, own.title);
+    for (const Exhaust& own : EXHAUSTS) maze::SetName(own.item, own.title);
+    if (maze::FinishNames("maze_exhausts")) LogLine("a", "Names: %d refused, VISE's scripts folder got a file with them.", maze::g_namesRefused);
     LogLine("a", "While loading: %d parts of %d added, %d exhausts of the game seen, sounds %s, shop items %s.", (int)g_partsAdded, EXHAUST_COUNT, (int)g_gameExhausts.size(), g_soundsSet ? "set" : "left alone", g_inTime ? "in time" : "late");
     g_mounting = true;
     bool shown = false, told = false, tilesTold = false;
@@ -1572,7 +1588,7 @@ extern "C" __declspec(dllexport) void ViceHookOnLoad() { FirstTry(); }
 // For Maze Speedworks, which names its add-ons in its banner. The other is for mods that use the same place on the screen.
 extern "C" __declspec(dllexport) int MazeExhaustsReady() { return g_ready && !g_failed && g_partsAdded == EXHAUST_COUNT ? 1 : 0; }
 extern "C" __declspec(dllexport) int MazeExhaustsNote() { return MazeExhaustsReady(); }
-extern "C" __declspec(dllexport) int MazeExhaustsUpdating() { return g_update != UPDATE_NONE ? 1 : 0; }
+extern "C" __declspec(dllexport) int MazeExhaustsUpdating() { return g_update != UPDATE_NONE || maze::Noting() ? 1 : 0; }
 
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID exiting) {
     if (reason == DLL_PROCESS_ATTACH) {

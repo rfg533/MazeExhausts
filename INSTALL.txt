@@ -1,5 +1,5 @@
-MAZE EXHAUSTS 1.0.0 - INSTALLATION
-===================================
+MAZE EXHAUSTS 1.0.1 - INSTALLATION
+==================================
 By maze179
 
 Maze Exhausts is an add-on for Maze Speedworks, and it also works on its
@@ -7,9 +7,9 @@ own. It doesn't need Maze Engines or Maze Wheels.
 
 WHAT YOU NEED
 - Game build 1.0.2.1
-- ViceHook 0.32.0 or newer:
-  https://github.com/0x000NULL/vicehook/releases
 - VISE 1.0.1 or newer, which loads the models and textures
+- ViceHook 0.32.0 or newer, or only VISE, which has a ViceHook of its own:
+  https://github.com/0x000NULL/vicehook/releases
 - About 360 MB of free space
 
 GOES WELL WITH
@@ -18,12 +18,21 @@ GOES WELL WITH
 
 INSTALL
 1. Close the game.
-2. Open the folder that contains ViceHook.dll. This is your launcher's
-   mods folder, not the game folder. For VODKA it is usually:
-   %LOCALAPPDATA%\VODKA\mods
-3. Copy everything from the mods folder of this archive into that folder:
-   MazeExhausts.asi, the stream folder and the textures folder. If Windows
-   asks, let it merge the folders.
+2. Open the folder of your launcher, not the game folder. For VODKA it is
+   usually:
+   %LOCALAPPDATA%\VODKA
+3. Look in its mods folder. Is ViceHook.dll there?
+
+   YES: copy everything from the mods folder of this archive into that
+   mods folder.
+
+   NO, YOU ONLY HAVE VISE: VISE has a ViceHook of its own.
+   - Copy MazeExhausts.asi into the plugins folder,
+     which is next to mods.
+   - Copy the stream and textures folders into the mods folder.
+
+   Use one of the two, never both. Let Windows merge the folders.
+
 4. Start the game, drive into a workshop and open Exhaust, then Style.
    The new exhausts are next to the game's own.
 
@@ -31,7 +40,8 @@ IF IT DOESN'T WORK
 - The new exhausts aren't on the page: check the game build and look in
   MazeExhausts.log. If a file is missing, the log names it.
 - The car has no exhaust after you pick one: check that VISE is installed
-  and that the stream and textures folders are next to MazeExhausts.asi.
+  and that the stream and textures folders are
+  in the mods folder.
 - A few cars have no exhaust page in the workshop, so there is nothing to
   buy for them.
 - For a report, send MazeExhausts.log and MazeExhausts.previous.log, which
@@ -40,12 +50,14 @@ IF IT DOESN'T WORK
 UPDATE
 The mod can update itself. When there is a new version, it asks you after
 the game loads. Hold A or Enter to download it, then restart the game.
-Only the files that changed are downloaded. To turn this off, set
+Only the files that changed are downloaded. Version 1.0.0 can't do this from
+the plugins folder: close the game and copy the new files by hand this
+one time. To turn this off, set
 CheckAtStart=0 under [Updates] in MazeExhausts.ini next to the mod.
 
 UNINSTALL
 First fit exhausts of the game to the cars that have ours, and save. Then
 close the game and delete:
 - MazeExhausts.asi, and the .ini, .log and .old files with that name
-- the files that start with maze_exh in stream\addon
-- the folder textures\maze_exhausts
+- the files that start with maze_exh in mods\stream\addon
+- the folder mods\textures\maze_exhausts

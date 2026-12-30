@@ -6,7 +6,7 @@
 
 **22 new exhausts. Zero apologies.**
 
-![Version](https://img.shields.io/badge/version-1.0.0-ff4fb4)
+![Version](https://img.shields.io/badge/version-1.0.1-ff4fb4)
 ![Game build](https://img.shields.io/badge/game_build-1.0.2.1-12bdbb)
 ![Add-on for](https://img.shields.io/badge/add--on_for-Maze_Speedworks-ffb84d)
 ![Licence](https://img.shields.io/badge/licence-MIT-7c3a9c)
@@ -38,21 +38,42 @@ Maze Exhausts adds **22 exhausts made from scratch** to the workshop, right next
 ![And a few we can't explain](images/6-and-a-few-jokes.jpg)
 ![All 22 exhausts](images/8-all-22-exhausts.jpg)
 
+## 🆕 New in 1.0.1
+
+- Maze Exhausts, Maze Speedworks and Maze Wheels now run together with VISE's own ViceHook. Before, only the first one worked.
+- When you look through the exhausts in the workshop, the old models no longer stay on the car.
+- The mod finds its models and textures by itself, also when it is in the plugins folder. If they are in the wrong folder, it moves them and asks you to restart the game.
+- If files are missing, a message on the screen says so and names the right folder.
+- The updater also works when the mod is in the plugins folder.
+- After an update, the mod shows what's new once. Hold the button to close it.
+- The exhausts, prices and settings are unchanged.
+
+> **Is the mod in your `plugins` folder?** Then 1.0.0 can't replace itself. Close the game and copy the new files by hand this one time.
+
 ## 📋 Requirements
 
 - 🎮 Game build **1.0.2.1**. On any other build the mod turns itself off
-- 🪝 [**ViceHook**](https://github.com/0x000NULL/vicehook/releases) 0.32.0 or newer
+- 🪝 [**ViceHook**](https://github.com/0x000NULL/vicehook/releases) 0.32.0 or newer, or only VISE, which has a ViceHook of its own
 - 📦 **VISE** 1.0.1 or newer, which loads the models and textures
 - 💽 About 360 MB of free space
 - 🏁 Recommended: [**Maze Speedworks**](https://github.com/rfg533/MazeSpeedworks/releases/latest). From 1.4.0 its start banner also shows "+ Exhausts"
 
-Made with VODKA 0.9.2, ViceHook 0.35.0 and VISE 1.0.1. Other setups are untested, so reports are welcome.
+Tested with VODKA 0.9.2 and VISE 1.2.2, both with ViceHook 0.38.1 and with VISE alone. Other launchers are untested, so reports are welcome.
 
 ## 🔧 Installation
 
 1. 📥 Close the game and download the ZIP from [Releases](../../releases/latest).
-2. 📂 Copy everything from the `mods` folder of the ZIP into the folder that contains `ViceHook.dll`: `MazeExhausts.asi`, `stream` and `textures`. Let Windows merge the folders. This is your launcher's mods folder, not the game folder.
-3. 🏎️ Start the game, drive into a workshop and open **Exhaust**, then **Style**. The new ones are next to the game's own.
+2. 📂 Open the folder of your launcher, not the game folder. For VODKA it is `%LOCALAPPDATA%\VODKA`.
+3. 🔎 Look in its `mods` folder and copy the files:
+
+| Is `ViceHook.dll` there? | What to copy |
+|---|---|
+| **Yes** | Everything from the ZIP's `mods` folder into your `mods` folder |
+| **No, you only have VISE** | `MazeExhausts.asi` into `plugins`, which is next to `mods`. `stream` and `textures` into `mods` |
+
+Use one of the two, never both. Let Windows merge the folders.
+
+4. 🏎️ Start the game, drive into a workshop and open **Exhaust**, then **Style**. The new ones are next to the game's own.
 
 Removing the mod? See [INSTALL.txt](INSTALL.txt).
 
