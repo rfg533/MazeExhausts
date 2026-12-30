@@ -32,10 +32,10 @@ Maze Exhausts adds **22 exhausts made from scratch** to the workshop, right next
 - 💾 They are saved with the car, like the game's own exhausts
 - 🔄 Updates itself when you say yes, and downloads only what changed
 
-![From Has Beans to Conflict of Interest](images/2-from-has-beans-to-conflict-of-interest.jpg)
-![Straight from the game](images/3-straight-from-the-game.jpg)
-![The materials you already know](images/4-materials.jpg)
-![Fits any budget](images/5-any-budget.jpg)
+![Built to shine](images/2-built-to-shine.jpg)
+![Straight from the game](images/4-straight-from-the-game.jpg)
+![Chrome, brass, copper](images/5-chrome-brass-copper.jpg)
+![And a few we can't explain](images/6-and-a-few-jokes.jpg)
 ![All 22 exhausts](images/8-all-22-exhausts.jpg)
 
 ## 📋 Requirements
