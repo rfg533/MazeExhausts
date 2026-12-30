@@ -17,6 +17,8 @@
 
 ---
 
+> **🌴 Easy install:** [Maze Center](https://github.com/rfg533/MazeCenter/releases/latest) installs and updates all Maze mods for you and picks the right folders.
+
 > ## 🏁 An add-on for Maze Speedworks that also works on its own
 > Maze Exhausts belongs to the [Maze Speedworks](https://github.com/rfg533/MazeSpeedworks) family, but you don't need Maze Speedworks, [Maze Engines](https://github.com/rfg533/MazeEngines) or [Maze Wheels](https://github.com/rfg533/MazeWheels) to use it. Together they work too.
 
