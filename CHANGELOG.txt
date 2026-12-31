@@ -1,6 +1,19 @@
 MAZE EXHAUSTS - CHANGES
 =======================
 
+1.0.5
+- Fixed black or blurry exhausts on Vodka Continued's Native renderer.
+  The mod finds out by itself how the launcher reads the game's files,
+  so other native launchers with the same problem should work too.
+- Some launchers start mods only after the game has read its parts, for
+  example with VISE alone. The exhausts were missing from the workshop
+  there. Now they are added afterwards.
+- Switching between exhausts in the workshop no longer flashes the stock
+  one. The last one stays on the car until the new one is ready. The
+  same goes for their colours.
+- The log now says what the game runs on, which helps with reports.
+- The exhausts, prices and settings are unchanged.
+
 1.0.1
 - Maze Exhausts, Maze Speedworks and Maze Wheels now run together with
   VISE's own ViceHook. Before, only the first one worked.

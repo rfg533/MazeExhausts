@@ -34,9 +34,11 @@
 #include "main.h"
 #include "natives.h"
 #include "Notes.h"
+#include "Late.h"
+#include "Runner.h"
 #include "Props.h"
 
-#define MOD_VERSION "1.0.1"
+#define MOD_VERSION "1.0.5"
 
 namespace {
 
@@ -500,13 +502,7 @@ void SetSound(ExhaustDefinition* own, Sound sound) {
     g_soundsSet = true;
 }
 
-// The game calls this for each part while it loads.
-Added* AddPartHook(PartDefinition* definition) {
-    Added* part = g_origAddPart(definition);
-    if (!definition || definition->slot != EXHAUST_SLOT) return part;
-    if (definition->item) g_gameExhausts.push_back({definition->id, definition->item});
-    g_exhaustShops |= definition->shops;
-    if (definition->id != DONOR_PART || g_partsAdded) return part;
+void AddOwnParts(const PartDefinition* definition) {
     for (int i = 0; i < EXHAUST_COUNT; i++) {
         // Never freed, the game keeps using it even after the plugin is reloaded.
         auto* own = new PartDefinition(*definition);
@@ -517,7 +513,38 @@ Added* AddPartHook(PartDefinition* definition) {
         g_definitions[i] = own;
         if (Added* added = g_origAddPart(own)) added->isNew = true, g_partsAdded++;
     }
+}
+
+// The game calls this for each part while it loads.
+Added* AddPartHook(PartDefinition* definition) {
+    Added* part = g_origAddPart(definition);
+    if (!definition || definition->slot != EXHAUST_SLOT) return part;
+    if (definition->item) g_gameExhausts.push_back({definition->id, definition->item});
+    g_exhaustShops |= definition->shops;
+    if (definition->id == DONOR_PART && !maze::LATE_TEST && !g_partsAdded) AddOwnParts(definition);
     return part;
+}
+
+// The same after the game has read its parts. TRUE when ours are there.
+bool g_late = false;
+bool AddLate() {
+    if (g_partsAdded == EXHAUST_COUNT) return true;
+    const maze::Late late(g_game);
+    if (g_partsAdded || !late.Known() || !late.Loaded(RVA_PART_CATALOGUE) || !late.Loaded(RVA_MODEL_CATALOGUE)) return false;
+    auto* donor = (PartDefinition*)late.Definition<uint32_t>(RVA_PART_CATALOGUE, DONOR_PART);
+    if (!donor || donor->id != DONOR_PART || donor->slot != EXHAUST_SLOT) return false;
+    const maze::LateCatalogue* all = late.At(RVA_PART_CATALOGUE);
+    g_gameExhausts.clear(), g_exhaustShops = 0;
+    for (uint32_t i = 0; i < all->count; i++) {
+        auto* game = all->offsets[i] ? *(PartDefinition**)(late.Base() + all->offsets[i] + 0x10) : nullptr;
+        if (!game || game->slot != EXHAUST_SLOT) continue;
+        if (game->item) g_gameExhausts.push_back({game->id, game->item});
+        g_exhaustShops |= game->shops;
+    }
+    if (!late.MakeRoom(RVA_PART_CATALOGUE, EXHAUST_COUNT)) return false;
+    g_late = true;
+    AddOwnParts(donor);
+    return late.Finish<uint32_t>(RVA_PART_CATALOGUE) && g_partsAdded == EXHAUST_COUNT;
 }
 
 // Changes when the game loads more models or loads them again.
@@ -784,13 +811,14 @@ int AddUnlocks() {
 
 // ---- One guarded entry for everything that touches the shop's data ----
 
-enum Work { ITEMS_LOADING, ITEMS_IN_GAME, PARTS, UNLOCKS };
+enum Work { ITEMS_LOADING, ITEMS_IN_GAME, PARTS, UNLOCKS, LATE };
 
 int DoWork(Work work) {
     switch (work) {
     case ITEMS_LOADING: AddItems("Loading"); return 1;
     case ITEMS_IN_GAME: AddItems("In game"); return 1;
     case PARTS: return OpenExhausts();
+    case LATE: return AddLate();
     default: return AddUnlocks();
     }
 }
@@ -1086,6 +1114,10 @@ struct Shown {
     bool told = false;
     bool close = false; // close enough to have the model
     Textures textures;
+    Object old[4]; // the models before these, they stay until the new ones are there
+    Textures oldTextures;
+    uint64_t since = 0; // when the change was seen
+    uint64_t none = 0;  // since when the car seems to have none of ours
 };
 Shown g_shown[MAX_CARS];
 Target g_targets[MAX_CARS];
@@ -1121,6 +1153,13 @@ void DropProps(Shown& s) {
         prop = {};
     }
 }
+void DropOld(Shown& s) {
+    for (Object& prop : s.old) {
+        maze::TakeAway(prop);
+        prop = {};
+    }
+    DropTextures(s.oldTextures);
+}
 // The car's own pipes to be seen again, unless one of the game's exhausts is there now: that one wants them hidden as well.
 void Uncover(Vehicle car, Target& t) {
     bool ours = t.state != nullptr, games = false;
@@ -1139,6 +1178,20 @@ void PutAway(int i) {
     Uncover(s.car, g_targets[i]);
     DropProps(s);
     DropTextures(s.textures);
+    DropOld(s);
+}
+// Another model for the same car. What is on it now stays until the new one is ready, so the car's own pipes are never seen between.
+void Change(Shown& s) {
+    if (s.props[0].valid()) {
+        DropOld(s);
+        for (int o = 0; o < 4; o++) s.old[o] = s.props[o], s.props[o] = {};
+        s.oldTextures = s.textures;
+    } else DropTextures(s.textures); // looked at too briefly to get its model
+    s.textures = {};
+    s.fails = 0;
+    s.retry = 0;
+    s.told = false;
+    s.since = GetTickCount64();
 }
 void Forget(int i) {
     if (g_shown[i].exhaust < 0) return;
@@ -1166,11 +1219,25 @@ void Consider(Vehicle car) {
         if (g_shown[i].exhaust >= 0 && g_shown[i].car == car) mine = i;
         if (g_shown[i].exhaust < 0 && free < 0) free = i;
     }
-    if (mine >= 0 && g_shown[mine].exhaust != exhaust) { Forget(mine); free = mine; mine = -1; }
+    if (mine >= 0 && exhaust < 0) { // between two exhausts a workshop can take the part off for a moment
+        Shown& s = g_shown[mine];
+        const uint64_t clock = GetTickCount64();
+        if (!s.none) s.none = clock;
+        if (clock - s.none >= 250) Forget(mine);
+        return;
+    }
+    if (mine >= 0) g_shown[mine].none = 0;
+    if (mine >= 0 && g_shown[mine].exhaust != exhaust) {
+        Shown& s = g_shown[mine];
+        Change(s);
+        s.exhaust = exhaust;
+        s.row = row;
+        s.finish = finish;
+    }
     if (mine >= 0 && (g_shown[mine].row != row || g_shown[mine].finish != finish)) {
         Shown& s = g_shown[mine];
         LogLine("a", "%s: material %08X, colour %d, finish %d.", s.fit->car, material ? material->part : 0, row, finish);
-        DropProps(s), DropTextures(s.textures), s.retry = 0; // another model, the car's own pipes stay hidden
+        Change(s);
         s.row = row;
         s.finish = finish;
     }
@@ -1216,7 +1283,7 @@ bool PutOn(int i) {
         pos.z += 3;
         Object prop;
         pos.z += o * 1.5f; // apart, so none is taken for another
-        bool good = maze::MakeProp(shapes[o / fit.count], pos, [](const Object& e) { for (const Shown& other : g_shown) for (const Object& used : other.props) if (used == e) return true; return false; }, &prop);
+        bool good = maze::MakeProp(shapes[o / fit.count], pos, [](const Object& e) { for (const Shown& other : g_shown) for (int k = 0; k < 4; k++) if (other.props[k] == e || other.old[k] == e) return true; return false; }, &prop);
         if (good) made[o] = s.props[o] = prop;
         if (!good || !Exists(car)) {
             s.fails++;
@@ -1256,15 +1323,23 @@ void Keep(int i) {
         if (s.props[0].valid() || t.state || s.textures.since) PutAway(i);
         return;
     }
+    if (s.old[0].valid() && (s.props[0].valid() || !Exists(s.old[0]))) DropOld(s); // the new one has been there for a frame
     bool ready = KeepTextures(s.textures, s.exhaust, s.finish, s.row);
     Look l;
     if (!FindSkeleton(s.car, l)) return;
-    if (s.props[0].valid() && Same(t, l)) { Hide(t, l); return; }
-    if (t.state) Uncover(s.car, t); // a part was fitted: the skeleton is another one
-    if (!s.props[0].valid()) {
-        if (GetTickCount64() < s.retry || !ready || !PutOn(i)) return;
-        if (!FindSkeleton(s.car, l)) return; // it may have changed while waiting
+    if (s.old[0].valid() && (s.fails || GetTickCount64() - s.since > 5000)) { // the new one doesn't come: better the car's own than a wrong one
+        Uncover(s.car, t);
+        DropOld(s);
     }
+    if (t.state && Same(t, l)) Hide(t, l);
+    else {
+        if (t.state) Uncover(s.car, t); // a part was fitted: the skeleton is another one
+        if ((s.props[0].valid() || s.old[0].valid()) && Pipes(s.car, l, t) && Hide(t, l)) t.state = l.state;
+    }
+    if (s.props[0].valid() || GetTickCount64() < s.retry || !ready || !PutOn(i)) return;
+    if (!FindSkeleton(s.car, l)) return; // it may have changed while waiting
+    if (t.state && Same(t, l)) { Hide(t, l); return; }
+    if (t.state) Uncover(s.car, t);
     if (Pipes(s.car, l, t) && Hide(t, l)) t.state = l.state;
 }
 
@@ -1279,7 +1354,7 @@ void Mount(uint64_t clock) {
     for (int i = 0; i < MAX_CARS; i++) Keep(i);
     if (maze::SeeOff(clock) && maze::g_stuck <= 10) LogLine("a", "A model didn't go at the first try (%d so far), it is hidden and asked again.", maze::g_stuck);
     if (clock >= soon) { // the car the player is in, often: it follows what is looked at in a workshop
-        soon = clock + 200;
+        soon = clock + 100;
         Vehicle mine = PED::GET_VEHICLE_PED_IS_USING(ped, FALSE);
         if (Exists(mine)) Consider(mine);
         return;
@@ -1546,7 +1621,7 @@ void FirstTry() {
 
 
 void ScriptMain() {
-    maze::TellNews(IniPath().c_str(), MOD_VERSION, "What's new in Maze Exhausts " MOD_VERSION, {"Runs next to Speedworks and Wheels with VISE alone too.", "Old exhaust models no longer stay on the car.", "Finds its files by itself, also from the plugins folder.", "Tells you when files are missing."});
+    maze::TellNews(IniPath().c_str(), MOD_VERSION, "What's new in Maze Exhausts " MOD_VERSION, {"Switching exhausts no longer flashes the stock one.", "No more black or blurred exhausts on native launchers.", "Exhausts show up on every launcher with VISE alone.", "The mod finds out by itself what the game runs on."});
     StartUpdateCheck(); // a game build the mod doesn't know is when an update matters most
     for (int i = 0; !TryStart() && i < (g_game && getGameVersion() ? 1 : 20); i++) scriptWait(500);
     if (!g_ready) {
@@ -1555,7 +1630,11 @@ void ScriptMain() {
     }
     for (const Exhaust& own : EXHAUSTS) maze::SetName(own.item, own.title);
     if (maze::FinishNames("maze_exhausts")) LogLine("a", "Names: %d refused, VISE's scripts folder got a file with them.", maze::g_namesRefused);
+    // With VISE alone the mod can start after the game has read its parts. This is the game's own thread, so add them now.
+    for (int i = 0; i < 240 && !g_failed && !Guarded(LATE); i++) Pause(250);
+    if (g_late) LogLine("a", "The game had read its parts before the mod started, so ours were added afterwards%s.", PLAYER::PLAYER_PED_ID().valid() ? ", with the player in the world" : "");
     LogLine("a", "While loading: %d parts of %d added, %d exhausts of the game seen, sounds %s, shop items %s.", (int)g_partsAdded, EXHAUST_COUNT, (int)g_gameExhausts.size(), g_soundsSet ? "set" : "left alone", g_inTime ? "in time" : "late");
+    LogLine("a", "%s", maze::Surroundings().c_str());
     g_mounting = true;
     bool shown = false, told = false, tilesTold = false;
     const ULONGLONG begun = GetTickCount64();
@@ -1571,6 +1650,7 @@ void ScriptMain() {
             LogLine("a", "The exhausts aren't in the game's catalogue (%d parts), so the workshops don't offer them. Restart the game.", (int)g_partsAdded);
         }
         for (int i = 0; i < 5; i++) {
+            if (const char* line = maze::TendTextures(GetTickCount64())) LogLine("a", "%s", line);
             if (!tilesTold && g_tilesFilled) {
                 tilesTold = true;
                 LogLine("a", "Our tiles have pictures now: %u %08X %X, one of the game's %u %08X %X.", (uint32_t)g_lastTile[0], (uint32_t)g_lastTile[1], (uint32_t)g_lastTile[2], (uint32_t)g_gameTile[0], (uint32_t)g_gameTile[1], (uint32_t)g_gameTile[2]);
@@ -1596,6 +1676,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID exiting) {
         DisableThreadLibraryCalls(module);
         MoveFileExA(PathNextToPlugin(".log").c_str(), PathNextToPlugin(".previous.log").c_str(), MOVEFILE_REPLACE_EXISTING); // for reports
         FinishUpdate();
+        maze::MindTextures(); // before the game reads its first textures
         keyboardHandlerRegister(OnKey);
         scriptRegister(module, ScriptMain);
         unloadHandlerRegister(module, RestoreAll);
@@ -1603,6 +1684,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID exiting) {
         keyboardHandlerUnregister(OnKey);
         scriptUnregister(module);
         if (!exiting && g_ready) RemoveHooks();
+        if (!exiting) maze::LeaveTextures();
     }
     return TRUE;
 }

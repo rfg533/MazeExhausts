@@ -1,4 +1,4 @@
-MAZE EXHAUSTS 1.0.1 - INSTALLATION
+MAZE EXHAUSTS 1.0.5 - INSTALLATION
 ==================================
 By maze179
 

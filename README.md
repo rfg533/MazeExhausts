@@ -6,7 +6,7 @@
 
 **22 new exhausts. Zero apologies.**
 
-![Version](https://img.shields.io/badge/version-1.0.1-ff4fb4)
+![Version](https://img.shields.io/badge/version-1.0.5-ff4fb4)
 ![Game build](https://img.shields.io/badge/game_build-1.0.2.1-12bdbb)
 ![Add-on for](https://img.shields.io/badge/add--on_for-Maze_Speedworks-ffb84d)
 ![Licence](https://img.shields.io/badge/licence-MIT-7c3a9c)
@@ -40,7 +40,15 @@ Maze Exhausts adds **22 exhausts made from scratch** to the workshop, right next
 ![And a few we can't explain](images/6-and-a-few-jokes.jpg)
 ![All 22 exhausts](images/8-all-22-exhausts.jpg)
 
-## 🆕 New in 1.0.1
+## 🆕 New in 1.0.5
+
+- Fixed black or blurry exhausts on Vodka Continued's Native renderer. The mod finds out by itself how the launcher reads the game's files, so other native launchers with the same problem should work too.
+- Some launchers start mods only after the game has read its parts, for example with VISE alone. The exhausts were missing from the workshop there. Now they are added afterwards.
+- Switching between exhausts in the workshop no longer flashes the stock one. The last one stays on the car until the new one is ready. The same goes for their colours.
+- The log now says what the game runs on, which helps with reports.
+- The exhausts, prices and settings are unchanged.
+
+## 🔧 New in 1.0.1
 
 - Maze Exhausts, Maze Speedworks and Maze Wheels now run together with VISE's own ViceHook. Before, only the first one worked.
 - When you look through the exhausts in the workshop, the old models no longer stay on the car.
@@ -60,7 +68,7 @@ Maze Exhausts adds **22 exhausts made from scratch** to the workshop, right next
 - 💽 About 360 MB of free space
 - 🏁 Recommended: [**Maze Speedworks**](https://github.com/rfg533/MazeSpeedworks/releases/latest). From 1.4.0 its start banner also shows "+ Exhausts"
 
-Tested with VODKA 0.9.2 and VISE 1.2.2, both with ViceHook 0.38.1 and with VISE alone. Other launchers are untested, so reports are welcome.
+Tested with VODKA 0.9.2 and Vodka Continued 1.1.5 (Native). Playing on another launcher? Give it a try and tell me how it went!
 
 ## 🔧 Installation
 
